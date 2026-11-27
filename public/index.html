@@ -81,6 +81,22 @@ textarea{min-height:92px;resize:vertical}
 <header><div class="brand">Chọn cặp cầu lông</div><div class="seg" id="tabs" hidden></div></header>
 <div id="app"><div class="box glass"><p class="mute" style="margin:0">Đang tải…</p></div></div>
 <div id="toast" role="status"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ====== CẤU HÌNH: điền thông tin project Firebase của bạn ====== */
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyCemRaIDQej6uspfgAYUojakkPvaOAZvpo",
+  authDomain:"badmintons-3c99e.firebaseapp.com",
+  projectId:"badmintons-3c99e",
+  storageBucket:"badmintons-3c99e.firebasestorage.app",
+  messagingSenderId:"593221857109",
+  appId:"1:593221857109:web:9443a0913d79cdc591c9dc"
+};
+/* Mã bí mật của ban tổ chức. Mở trang bằng  ?admin=MÃ  một lần để hiện tab Quản trị. Hãy đổi mã này. */
+const OWNER_CODE="lethanhtung";
+</script>
 <script>
 (async function(){
 const TEAMS=10;
@@ -294,14 +310,15 @@ function render(force){
 
 /* ---- khởi động ---- */
 try{
-  const user=await claude.use('user');
-  db=await claude.use('db');
-  uid=user?await user.id():null;
-  isOwner=user?await user.isOwner():false;
-  if(!db||!uid){msg('Cần đăng nhập','Hãy mở trang bằng link được mời và đăng nhập tài khoản Claude để tham gia chọn cặp.');return}
-  const can=await user.can('data.write');
-  if(can===false)toast('Tài khoản của bạn chỉ xem được. Nhờ chủ trang cấp quyền Contributor.');
-  const t=setTimeout(()=>{if(!(loaded.p&&loaded.s))msg('Chưa tải được dữ liệu','Kiểm tra mạng rồi mở lại trang.')},10000);
+  if(!window.firebase||FIREBASE_CONFIG.apiKey==='DIEN_VAO_DAY'){msg('Chưa cấu hình Firebase','Hãy điền FIREBASE_CONFIG ở đầu file index.html.');return}
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth=firebase.auth();
+  db=firebase.firestore();
+  let user=await new Promise(res=>{const u=auth.onAuthStateChanged(x=>{u();res(x)})});
+  if(!user){try{user=(await auth.signInAnonymously()).user}catch(e){msg('Không vào được','Hãy bật Anonymous trong Firebase Authentication. '+((e&&e.code)||''));return}}
+  uid=user.uid;
+  try{const q=new URLSearchParams(location.search).get('admin');if(q)localStorage.setItem('bd_owner',q);isOwner=localStorage.getItem('bd_owner')===OWNER_CODE}catch(e){isOwner=false}
+  const t=setTimeout(()=>{if(!(loaded.p&&loaded.s))msg('Chưa tải được dữ liệu','Kiểm tra mạng và Firestore Rules rồi mở lại trang.')},10000);
   db.collection('profiles').onSnapshot(s=>{profiles={};s.docs.forEach(d=>{const v=d.data();if(v&&v.name&&v.tier)profiles[d.id]=v});loaded.p=true;clearTimeout(t);render()},e=>msg('Lỗi tải hồ sơ',e&&e.code));
   db.collection('swipes').onSnapshot(s=>{swipes={};s.docs.forEach(d=>swipes[d.id]=d.data());
     const m=swipes[uid];if(m){Object.assign(my.r,m.r||{});(m.l||[]).forEach(x=>{if(!my.l.includes(x))my.l.push(x)})}
